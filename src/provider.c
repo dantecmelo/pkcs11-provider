@@ -41,6 +41,7 @@ struct p11prov_ctx {
     bool no_deinit;
     bool no_allowed_mechanisms;
     bool no_session_callbacks;
+    bool no_login_cache;
     uint64_t blocked_calls;
     bool blocked_ops[OSSL_OP__HIGHEST + 1];
 
@@ -651,6 +652,11 @@ bool p11prov_ctx_is_call_blocked(P11PROV_CTX *ctx, uint64_t mask)
 bool p11prov_ctx_no_session_callbacks(P11PROV_CTX *ctx)
 {
     return ctx->no_session_callbacks;
+}
+
+bool p11prov_ctx_no_login_cache(P11PROV_CTX *ctx)
+{
+    return ctx->no_login_cache;
 }
 
 CK_INFO p11prov_ctx_get_ck_info(P11PROV_CTX *ctx)
@@ -1982,6 +1988,10 @@ int OSSL_provider_init(const OSSL_CORE_HANDLE *handle, const OSSL_DISPATCH *in,
             } else if (strncmp(str, "no-session-callbacks", toklen) == 0) {
                 show_quirks = true;
                 ctx->no_session_callbacks = true;
+            } else if (toklen == strlen("no-login-cache")
+                       && strncmp(str, "no-login-cache", toklen) == 0) {
+                show_quirks = true;
+                ctx->no_login_cache = true;
             }
             len -= toklen;
             if (sep) {
@@ -2002,6 +2012,9 @@ int OSSL_provider_init(const OSSL_CORE_HANDLE *handle, const OSSL_DISPATCH *in,
         }
         if (ctx->no_session_callbacks) {
             P11PROV_debug(" No session callbacks");
+        }
+        if (ctx->no_login_cache) {
+            P11PROV_debug(" No login session caching");
         }
         if (ctx->blocked_calls) {
             P11PROV_debug(" Blocked calls: [%08lx]", ctx->blocked_calls);

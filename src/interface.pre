@@ -138,6 +138,8 @@ IMPL_INTERFACE_FN_5_ARG(SetOperationState, CK_SESSION_HANDLE, hSession,
 IMPL_INTERFACE_FN_4_ARG(Login, CK_SESSION_HANDLE, hSession, CK_USER_TYPE,
                         userType, CK_UTF8CHAR_PTR, pPin, CK_ULONG, ulPinLen)
 
+IMPL_INTERFACE_FN_1_ARG(Logout, CK_SESSION_HANDLE, hSession)
+
 IMPL_INTERFACE_FN_4_ARG(CreateObject, CK_SESSION_HANDLE, hSession,
                         CK_ATTRIBUTE_PTR, pTemplate, CK_ULONG, ulCount,
                         CK_OBJECT_HANDLE_PTR, phObject)

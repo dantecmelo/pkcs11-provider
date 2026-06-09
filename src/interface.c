@@ -48,6 +48,7 @@ struct p11prov_interface {
     CK_C_GetOperationState GetOperationState;
     CK_C_SetOperationState SetOperationState;
     CK_C_Login Login;
+    CK_C_Logout Logout;
     CK_C_CreateObject CreateObject;
     CK_C_CopyObject CopyObject;
     CK_C_DestroyObject DestroyObject;
@@ -140,6 +141,7 @@ static void populate_interface(P11PROV_INTERFACE *intf, CK_INTERFACE *ck_intf)
     ASSIGN_FN(GetOperationState);
     ASSIGN_FN(SetOperationState);
     ASSIGN_FN(Login);
+    ASSIGN_FN(Logout);
     ASSIGN_FN(CreateObject);
     ASSIGN_FN(CopyObject);
     ASSIGN_FN(DestroyObject);

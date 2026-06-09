@@ -300,6 +300,16 @@ void p11prov_obj_free(P11PROV_OBJ *obj)
 
     destroy_key_cache(obj, NULL);
 
+    /* When the no-login-cache quirk is set, a private key being freed means
+     * we are done using the token for this key, so close the cached login
+     * session now (during healthy runtime) instead of leaving it open until
+     * teardown. This must run AFTER destroy_key_cache(), which may itself
+     * re-establish a login session for cached keys. */
+    if (obj->class == CKO_PRIVATE_KEY
+        && p11prov_ctx_no_login_cache(obj->ctx)) {
+        (void)p11prov_close_login_session(obj->ctx, obj->slotid);
+    }
+
     for (int i = 0; i < obj->numattrs; i++) {
         OPENSSL_free(obj->attrs[i].pValue);
     }

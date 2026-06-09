@@ -203,6 +203,21 @@ Some implementatations of PKCS11 don't support `CKA_ALLOWED_MECHANISMS`
 attribute on keys. Setting this quirk prevents the provider from
 attempting to set and read this attribute.
 
+### no-login-cache
+By default the login session for a token is kept open for the lifetime of
+the provider to keep the token operable across operations. With this quirk
+the provider instead closes the login session as soon as the private key
+object that established it is freed (during normal runtime). A later
+operation that needs a login transparently re-establishes one.
+This is useful for short-lived, per-invocation command line use (for
+example `openssl dgst -sign` run once per file in a loop) against tokens
+with a hard limit on concurrent sessions, such as the YubiHSM 2 (16
+sessions). Combined with `no-deinit`, it releases the token session while
+the process is still healthy, so successive invocations do not exhaust the
+token's session slots. NOTE there is a small performance cost for
+long-lived applications that perform many operations, as the login session
+is no longer cached; such applications should not enable this quirk.
+
 Default: none
 
 Example:

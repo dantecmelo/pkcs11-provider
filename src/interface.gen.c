@@ -457,6 +457,33 @@ CK_RV p11prov_Login(P11PROV_CTX *ctx, CK_SESSION_HANDLE hSession,
     return ret;
 }
 
+CK_RV p11prov_Logout(P11PROV_CTX *ctx, CK_SESSION_HANDLE hSession)
+{
+    P11PROV_INTERFACE *intf = p11prov_ctx_get_interface(ctx);
+    CK_RV ret = CKR_GENERAL_ERROR;
+    if (!intf) {
+        P11PROV_raise(ctx, ret, "Can't get module interfaces");
+        return ret;
+    }
+    if (p11prov_ctx_is_call_blocked(ctx, P11PROV_BLOCK_Logout)) {
+        P11PROV_debug("C_%s is blocked", "Logout");
+        return CKR_FUNCTION_NOT_SUPPORTED;
+    }
+    if (!intf->Logout) {
+        P11PROV_debug("C_%s is not available", "Logout");
+        return CKR_FUNCTION_NOT_SUPPORTED;
+    }
+    P11PROV_debug("Calling C_"
+                  "Logout");
+    ret = intf->Logout(hSession);
+    if (ret != CKR_OK) {
+        P11PROV_debug("Error %ld returned by C_"
+                      "Logout",
+                      ret);
+    }
+    return ret;
+}
+
 CK_RV p11prov_CreateObject(P11PROV_CTX *ctx, CK_SESSION_HANDLE hSession,
                            CK_ATTRIBUTE_PTR pTemplate, CK_ULONG ulCount,
                            CK_OBJECT_HANDLE_PTR phObject)

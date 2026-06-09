@@ -1221,6 +1221,93 @@ done:
     return ret;
 }
 
+/* Forcibly close the cached login session for a slot during normal runtime.
+ * This is the inverse of the persistent reference + is_login flag that
+ * token_login() establishes. It is safe to call repeatedly: a session that
+ * is currently in use is left alone, and the next operation that needs a
+ * login transparently re-establishes one via slot_login(). The underlying
+ * C_CloseSession runs through p11prov_CloseSession, which is a no-op while
+ * the no-deinit quirk has blocked the module interface, so this can never
+ * reach the module during the unsafe teardown/exit path. */
+CK_RV p11prov_close_login_session(P11PROV_CTX *provctx, CK_SLOT_ID slotid)
+{
+    P11PROV_SLOTS_CTX *slots = NULL;
+    P11PROV_SLOT *slot = NULL;
+    P11PROV_SESSION_POOL *pool;
+    int slot_idx = 0;
+    CK_RV ret;
+
+    P11PROV_debug("Close login session on slot %lu", slotid);
+
+    ret = p11prov_take_slots(provctx, &slots);
+    if (ret != CKR_OK) {
+        return ret;
+    }
+
+    for (slot = p11prov_fetch_slot(slots, &slot_idx); slot != NULL;
+         slot = p11prov_fetch_slot(slots, &slot_idx)) {
+        if (slotid == p11prov_slot_get_slot_id(slot)) {
+            break;
+        }
+    }
+    if (!slot) {
+        ret = CKR_SLOT_ID_INVALID;
+        goto done;
+    }
+
+    pool = p11prov_slot_get_session_pool(slot);
+    if (!pool) {
+        ret = CKR_OK;
+        goto done;
+    }
+
+    if (MUTEX_LOCK(pool) == CKR_OK) {
+        /* LOCKED POOL ------------- */
+        for (CK_ULONG i = 0; i < pool->num_sessions; i++) {
+            P11PROV_SESSION *session = pool->sessions[i];
+
+            if (!session || !session->is_login) {
+                continue;
+            }
+            if (MUTEX_LOCK(session) != CKR_OK) {
+                continue;
+            }
+            /* LOCKED SESSION ------- */
+            if (session->is_login && !session->in_use) {
+                /* drop the single persistent ref taken in token_login */
+                p11prov_session_deref(session);
+                session->is_login = false;
+                /* only close once truly unreferenced; this keeps the close
+                 * a true inverse of the one login ref and stays safe if
+                 * multiple keys shared this login session */
+                if (__atomic_load_n(&session->refcnt, __ATOMIC_SEQ_CST)
+                    == 0) {
+                    /* Closing the session is not enough on some tokens:
+                     * the YubiHSM keeps the authenticated device session
+                     * (one of its 16 slots) alive until an explicit
+                     * C_Logout. Log out first, then close the handle. This
+                     * runs in healthy runtime, never at teardown, so the
+                     * module call is safe. */
+                    if (session->session != CK_INVALID_HANDLE) {
+                        (void)p11prov_Logout(session->provctx,
+                                             session->session);
+                    }
+                    token_session_close(session);
+                }
+            }
+            (void)MUTEX_UNLOCK(session);
+            /* ------- LOCKED SESSION */
+        }
+        (void)MUTEX_UNLOCK(pool);
+        /* ------------- LOCKED POOL */
+    }
+    ret = CKR_OK;
+
+done:
+    p11prov_return_slots(slots);
+    return ret;
+}
+
 void p11prov_return_session(P11PROV_SESSION *session)
 {
     P11PROV_SESSION_POOL *pool;
